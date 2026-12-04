@@ -63,53 +63,162 @@
           <p>Explore our popular courses and expand your knowledge.</p>
 
           <div class="course-container">
-            <article class="course-card">
-              <h3>Machine Learning</h3>
-              <img
-                src="https://images.unsplash.com/photo-1664854953181-b12e6dda8b7c?q=80&w=1364&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"
-                alt="machine learning"
-              />
-              <p>
-                Understand how machines learn from data through algorithms,
-                statistical models, and artificial intelligence.
-              </p>
-              <span>Category: Artificial Intelligence</span>
-              <p>Level: Intermediate</p>
-              <a href="#">Explore Course</a>
-            </article>
+            <?php
+              $courseContent = [
+                  [
+                      "heading" => "Machine Learning",
+                      "imgURL" => "https://images.unsplash.com/photo-1664854953181-b12e6dda8b7c?w=900&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+                      "imgAlt" => "Machine learning and artificial intelligence",
+                      "intro" => "Understand how machines learn from data through algorithms, statistical models, and artificial intelligence.",
+                      "category" => "Artificial Intelligence",
+                      "level" => "Intermediate",
+                      "link" => "#"
+                  ],
+                  [
+                      "heading" => "Python Programming",
+                      "imgURL" => "https://images.unsplash.com/photo-1722080826167-4ea87368cbc5?q=80&w=2832&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+                      "imgAlt" => "Python programming",
+                      "intro" => "Learn Python fundamentals, object-oriented programming, data structures, and practical application development.",
+                      "category" => "Programming",
+                      "level" => "Beginner",
+                      "link" => "#"
+                  ],
+                  [
+                      "heading" => "Web Development",
+                      "imgURL" => "https://images.unsplash.com/photo-1604149370100-2cf3be3bc845?q=80&w=2148&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
+                      "imgAlt" => "Web Development",
+                      "intro" => "Learn to build modern and responsive websites using HTML, CSS, and JavaScript.",
+                      "category" => "Web Technologies",
+                      "level" => "Intermediate",
+                      "link" => "#"
+                  ],
+                  [
+                      "heading" => "Data Science & Analytics",
+                      "imgURL" => "https://unsplash.com/photos/graphs-of-performance-analytics-on-a-laptop-screen-JKUTrJ4vK00",
+                      "imgAlt" => "Data visualization and analytics dashboard",
+                      "intro" => "Analyze complex datasets, create visual reports, and extract actionable business insights using modern tools.",
+                      "category" => "Data Science",
+                      "level" => "Intermediate",
+                      "link" => "#"
+                  ],
+                  [
+                      "heading" => "Database Management",
+                      "imgURL" => "",
+                      "imgAlt" => "Server racks and database infrastructure",
+                      "intro" => "Master relational database design, SQL queries, indexing, and backend data architecture.",
+                      "category" => "Backend & Databases",
+                      "level" => "Beginner",
+                      "link" => "#"
+                  ],
+                  [
+                      "heading" => "Cybersecurity Fundamentals",
+                      "imgURL" => "https://unsplash.com",
+                      "imgAlt" => "Digital security and network protection",
+                      "intro" => "Explore network defense, encryption protocols, vulnerability assessment, and ethical hacking basics.",
+                      "category" => "Security",
+                      "level" => "Advanced",
+                      "link" => "#"
+                  ],
+                  [
+                      "heading" => "UI/UX Design",
+                      "imgURL" => "https://unsplash.com",
+                      "imgAlt" => "User interface wireframes and design tools",
+                      "intro" => "Design intuitive user interfaces, build interactive prototypes, and conduct user research for digital products.",
+                      "category" => "Design",
+                      "level" => "Beginner",
+                      "link" => "#"
+                  ],
+                  [
+                      "heading" => "Java Object-Oriented Programming",
+                      "imgURL" => "https://unsplash.com",
+                      "imgAlt" => "Java programming code on a laptop screen",
+                      "intro" => "Build scalable enterprise applications using classes, inheritance, interfaces, polymorphism, and exception handling.",
+                      "category" => "Programming",
+                      "level" => "Intermediate",
+                      "link" => "#"
+                  ],
+                  [
+                      "heading" => "Cloud Computing & DevOps",
+                      "imgURL" => "https://unsplash.com",
+                      "imgAlt" => "Global cloud network connections",
+                      "intro" => "Learn cloud infrastructure, containerization with Docker, CI/CD pipelines, and automated server deployment.",
+                      "category" => "Cloud & Infrastructure",
+                      "level" => "Advanced",
+                      "link" => "#"
+                  ],
+                  [
+                      "heading" => "Mobile App Development",
+                      "imgURL" => "https://unsplash.com",
+                      "imgAlt" => "Smartphone displaying mobile app interface",
+                      "intro" => "Create responsive cross-platform mobile applications for iOS and Android using modern frameworks and APIs.",
+                      "category" => "Mobile Development",
+                      "level" => "Intermediate",
+                      "link" => "#"
+                  ],
+                  [
+                      "heading" => "Deep Learning & Neural Networks",
+                      "imgURL" => "https://unsplash.com",
+                      "imgAlt" => "Artificial intelligence neural network concept",
+                      "intro" => "Dive into neural network architectures, computer vision, and natural language processing models.",
+                      "category" => "Artificial Intelligence",
+                      "level" => "Advanced",
+                      "link" => "#"
+                  ]
+              ];
+            ?>
+            <?php 
+              $beginnerCourses = array_filter($courseContent, fn($items) => $items['level'] === 'Beginner');
+            ?>
+            <div class="beginnner-courses">
+              <h2>Beginner Courses</h2>
+              <?php foreach ($beginnerCourses as $items): ?>
+                <article class="course-card">
 
-            <article class="course-card">
-              <h3>Python Programming</h3>
-              <img
-                src="https://plus.unsplash.com/premium_photo-1794168127044-109002441b44?q=80&w=2366&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"
-                alt="machine learning"
-              />
-              <p>
-                Learn Python fundamentals, object-oriented programming, data
-                structures, and practical application development.
-              </p>
-              <span>Category: Programming</span>
-              <p>Level: Beginner</p>
-              <a href="#">Explore Course</a>
-            </article>
+                    <h3><?= $items["heading"] ?></h3>
 
-            <article class="course-card">
-              <h3>Web Development</h3>
-              <img
-                src="https://plus.unsplash.com/premium_photo-1685086785636-2a1a0e5b591f?q=80&w=2832&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D"
-                alt="machine learning"
-              />
-              <p>
-                Learn to build modern and responsive websites using HTML, CSS,
-                and JavaScript.
-              </p>
-              <span>Category: Web Technologies</span>
-              <p>Level: Beginner</p>
-              <a href="#">Explore Course</a>
-            </article>
+                    <img
+                        src="<?= $items["imgURL"] ?>"
+                        alt="<?= $items["imgAlt"] ?>"
+                    >
+
+                    <p><?= $items["intro"] ?></p>
+
+                    <span>Category: <?= $items["category"] ?></span>
+
+                    <p>Level: <?= $items["level"] ?></p>
+
+                    <a href="<?= $items["link"] ?>">Explore Course</a>
+
+                </article>
+              <?php endforeach; ?>  
+            </div>
+            <?php foreach ($courseContent as $items): ?>
+              <?
+                if (in_array($items, $beginnerCourses,true)){
+                  continue;
+                }
+              ?>
+              <article class="course-card">
+
+                    <h3><?= $items["heading"] ?></h3>
+
+                    <img
+                        src="<?= $items["imgURL"] ?>"
+                        alt="<?= $items["imgAlt"] ?>"
+                    >
+
+                    <p><?= $items["intro"] ?></p>
+
+                    <span>Category: <?= $items["category"] ?></span>
+
+                    <p>Level: <?= $items["level"] ?></p>
+
+                    <a href="<?= $items["link"] ?>">Explore Course</a>
+
+                </article>
+              <?php endforeach; ?>  
           </div>
         </section>
-
         <!-- Learning Resources -->
         <section class="learning-resources">
           <h2>Learning Resources</h2>
