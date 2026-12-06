@@ -392,8 +392,21 @@ h3 {
   background-color: var(--black);
 }
 
-/* Learning Resources */
+/*Summary Section*/
+li {
+  padding: 5px;
+}
 
+ul {
+  margin-left: 20px;
+}
+
+/* Learning Resources */
+.duration {
+  text-align: center;
+  margin: 10px;
+  width: 100%;
+}
 .resource-container {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
