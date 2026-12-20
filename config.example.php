@@ -7,10 +7,9 @@ if (PHP_SAPI === 'cli-server') {
     $host = 'localhost';
 }
 
-$db = 'np03cs4a250203'; // your username
-$user = 'np03cs4a250203';
-$pass = 'JDBWMcqe8SoBbT'; // from your login email
+$db = 'your_database';
+$user = 'your_username';
+$pass = 'your_password';
 $charset = 'utf8mb4';
 
 $dsn = "mysql:host=$host;dbname=$db;charset=$charset";
-

@@ -1,0 +1,28 @@
+# OS / editor junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+*.sublime-workspace
+*.sublime-project
+
+# Environment / local config (contains secrets)
+config.php
+.env
+.env.*
+!.env.example
+
+# Uploaded files (keep folder placeholder)
+uploads/*
+!uploads/.gitkeep
+
+# Logs / caches / temp
+*.log
+cache/
+tmp/
+
+# Dependencies (if added later)
+vendor/
+node_modules/
