@@ -392,6 +392,16 @@ h3 {
   background-color: var(--black);
 }
 
+.addDeleteSection {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.addDeleteSection a {
+  flex-grow: 1;
+}
+
 /*Summary Section*/
 li {
   padding: 5px;
@@ -685,5 +695,223 @@ ul {
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
+  }
+}
+
+/* Workshop Part 2 additions: search/filter, pagination, CRUD, forms */
+.search-form {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.search-form input,
+.search-form select {
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 15px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.search-form input {
+  flex: 1 1 260px;
+  width: auto;
+  text-align: left;
+}
+
+.search-form select {
+  min-width: 160px;
+}
+
+.search-form button,
+.clear-filter,
+.form-actions button,
+.form-actions .cancel-link {
+  padding: 10px 18px;
+  border-radius: 8px;
+  border: 1px solid var(--dark);
+  background-color: var(--dark);
+  color: var(--button-text);
+  text-decoration: none;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.search-form button:hover,
+.clear-filter:hover,
+.form-actions button:hover,
+.form-actions .cancel-link:hover {
+  background-color: var(--black);
+}
+
+.clear-filter,
+.form-actions .cancel-link {
+  display: inline-block;
+  text-align: center;
+}
+
+.results-meta {
+  margin-top: 10px;
+  color: var(--text-secondary);
+}
+
+.empty-state {
+  margin-top: 20px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text-secondary);
+}
+
+.muted-link {
+  display: block;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.course-card .delete-link {
+  background-color: #fff;
+  color: #a12626;
+  border-color: #d8b4b4;
+}
+
+.course-card .delete-link:hover {
+  background-color: #fff5f5;
+}
+
+.pagination {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+  margin: 25px 0 10px;
+  flex-wrap: wrap;
+}
+
+.page-link {
+  padding: 8px 14px;
+  border: 1px solid var(--border-dark);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--text-primary);
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.page-link:hover {
+  background: var(--surface-secondary);
+}
+
+.page-link.active {
+  background: var(--dark);
+  color: var(--button-text);
+  border-color: var(--dark);
+}
+
+/* Form pages */
+.form-page {
+  max-width: 760px;
+  margin: 40px auto;
+  padding: 0 20px;
+}
+
+.course-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.course-form label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.course-form input,
+.course-form textarea,
+.course-form select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-dark);
+  border-radius: 8px;
+  font-size: 14px;
+  background: #fff;
+  color: var(--text-primary);
+  box-sizing: border-box;
+}
+
+.course-form textarea {
+  min-height: 140px;
+  resize: vertical;
+}
+
+.form-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.errors {
+  margin: 16px 0;
+  padding: 12px 18px 12px 36px;
+  background: #fff5f5;
+  border: 1px solid #f0caca;
+  border-radius: 8px;
+  color: #8a1f1f;
+}
+
+.error {
+  margin: 16px 0;
+  padding: 12px 16px;
+  background: #fff5f5;
+  border: 1px solid #f0caca;
+  border-radius: 8px;
+  color: #8a1f1f;
+}
+
+.current-image-preview {
+  display: block;
+  max-width: 220px;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.delete-confirm {
+  margin: 16px 0;
+  font-size: 16px;
+}
+
+.danger-btn {
+  background-color: #a12626;
+  border-color: #a12626;
+}
+
+.danger-btn:hover {
+  background-color: #7f1d1d;
+}
+
+@media (max-width: 700px) {
+  .search-bar {
+    width: 100%;
+  }
+  .course-container,
+  .resource-container,
+  .recommendation-container,
+  .popular-materials {
+    grid-template-columns: 1fr;
+  }
+  .form-actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

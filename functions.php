@@ -10,7 +10,7 @@ function formatDuration($weeks) {
 function getCoursesByLevel($courses, $level) {
     return array_filter(
         $courses,
-        fn($course) => $course["category"]["level"] === $level
+        fn($course) => $course["Level"] === $level
     );
 }
 
@@ -27,7 +27,7 @@ function getCourseSummaries($courses) {
 function getTotalWeeks($courses) {
     return array_reduce(
         $courses,
-        fn($total, $course) => $total + (int) $course["category"]["length"],
+        fn($total, $course) => $total + (int) $course["DurationWeeks"],
         0
     );
 }

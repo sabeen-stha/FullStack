@@ -1,3 +1,187 @@
+<?php
+
+require __DIR__ . '/connect.php';
+
+function courseImageSrc(?string $imageUrl): string
+{
+    $imageUrl = trim((string) $imageUrl);
+
+    if ($imageUrl === '') {
+        return 'https://placehold.co/800x450?text=EduSphere+Course';
+    }
+
+    if (preg_match('/^https?:\/\//i', $imageUrl)) {
+        return $imageUrl;
+    }
+
+    return 'uploads/' . rawurlencode(basename($imageUrl));
+}
+
+function resourceMeta(array $resource): string
+{
+    $type = trim((string) ($resource['ResourceType'] ?? 'Resource'));
+    $pages = $resource['PageCount'] ?? null;
+    $minutes = $resource['DurationMinutes'] ?? null;
+
+    if ($pages !== null && $pages !== '') {
+        return $type . ' | ' . (int) $pages . ' Pages';
+    }
+
+    if ($minutes !== null && $minutes !== '') {
+        return $type . ' | ' . (int) $minutes . ' Minutes';
+    }
+
+    return $type;
+}
+
+// Search input
+$search = trim($_GET['q'] ?? '');
+
+// Filter input
+$allowedLevels = ['Beginner', 'Intermediate', 'Advanced'];
+$filter = trim($_GET['filter'] ?? '');
+if (!in_array($filter, $allowedLevels, true)) {
+    $filter = '';
+}
+
+// Pagination
+$page = max(1, (int) ($_GET['page'] ?? 1));
+$perPage = 10;
+
+// Conditions and parameters
+$where = [];
+$params = [];
+
+// Search by course name
+if ($search !== '') {
+    $where[] = 'c.CourseName LIKE :search';
+    $params['search'] = '%' . $search . '%';
+}
+
+// Filter by course level
+if ($filter !== '') {
+    $where[] = 'c.Level = :filter';
+    $params['filter'] = $filter;
+}
+
+// Build WHERE clause
+$whereSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+
+// Count matching records
+$countStmt = $pdo->prepare('SELECT COUNT(*) FROM Courses c' . $whereSql);
+$countStmt->execute($params);
+$totalRecords = (int) $countStmt->fetchColumn();
+
+// Calculate pagination
+$totalPages = max(1, (int) ceil($totalRecords / $perPage));
+$page = min($page, $totalPages);
+$offset = ($page - 1) * $perPage;
+
+// Retrieve courses (joined with Categories)
+$sql = '
+    SELECT
+        c.CourseID,
+        c.CourseName,
+        c.Description,
+        c.Level,
+        c.DurationWeeks,
+        c.ImageURL,
+        c.ImageAlt,
+        c.CourseURL,
+        c.CategoryID,
+        cat.CategoryName
+    FROM Courses c
+    LEFT JOIN Categories cat ON c.CategoryID = cat.CategoryID
+' . $whereSql . '
+    ORDER BY c.CourseID DESC
+    LIMIT :limit OFFSET :offset
+';
+
+$stmt = $pdo->prepare($sql);
+
+foreach ($params as $key => $value) {
+    $stmt->bindValue(':' . $key, $value);
+}
+
+$stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+$stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+$stmt->execute();
+
+$courses = $stmt->fetchAll();
+
+$totalWeeks = 0;
+foreach ($courses as $course) {
+    $totalWeeks += (int) ($course['DurationWeeks'] ?? 0);
+}
+
+// Categories (for display/filters context)
+$categories = $pdo->query('SELECT CategoryID, CategoryName FROM Categories ORDER BY CategoryName ASC')->fetchAll();
+
+// Announcements
+$announcements = $pdo->query(
+    'SELECT AnnouncementID, Title, Description, Category, PublishedAt
+     FROM Announcements
+     ORDER BY PublishedAt DESC, AnnouncementID DESC
+     LIMIT 3'
+)->fetchAll();
+
+// Popular/recent learning materials (Resources table; includes course-linked and general resources)
+$popularResources = $pdo->query(
+    'SELECT r.ResourceID, r.Title, r.ResourceType, r.Description, r.ResourceURL, r.PageCount, r.DurationMinutes,
+            r.CourseID, c.CourseName
+     FROM Resources r
+     LEFT JOIN Courses c ON r.CourseID = c.CourseID
+     ORDER BY r.ResourceID DESC
+     LIMIT 3'
+)->fetchAll();
+
+// Recently added resources for sidebar
+$recentResources = $pdo->query(
+    'SELECT ResourceID, Title, ResourceURL
+     FROM Resources
+     ORDER BY ResourceID DESC
+     LIMIT 3'
+)->fetchAll();
+
+// Student/profile + enrollments (connect Students/Enrollments/Courses)
+$currentStudent = $pdo->query(
+    'SELECT StudentID, StudentName, Email
+     FROM Students
+     ORDER BY StudentID ASC
+     LIMIT 1'
+)->fetch();
+
+$enrollments = [];
+if ($currentStudent) {
+    $enrollStmt = $pdo->prepare(
+        'SELECT e.EnrollmentID, e.EnrollmentDate, e.Status,
+                c.CourseID, c.CourseName, c.DurationWeeks
+         FROM Enrollments e
+         INNER JOIN Courses c ON e.CourseID = c.CourseID
+         WHERE e.StudentID = :studentId
+         ORDER BY e.EnrollmentDate DESC, e.EnrollmentID DESC
+         LIMIT 5'
+    );
+    $enrollStmt->execute(['studentId' => $currentStudent['StudentID']]);
+    $enrollments = $enrollStmt->fetchAll();
+}
+
+function paginationUrl(int $pageNumber, string $search, string $filter): string
+{
+    $query = ['page' => $pageNumber];
+
+    if ($search !== '') {
+        $query['q'] = $search;
+    }
+
+    if ($filter !== '') {
+        $query['filter'] = $filter;
+    }
+
+    return 'index.php?' . http_build_query($query);
+}
+
+?>
 <!doctype html>
 <html lang="en">
   <head>
@@ -9,14 +193,8 @@
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Honk:MORF@15&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=Permanent+Marker&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap"
-      rel="stylesheet"
-    />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Honk:MORF@15&family=Permanent+Marker&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" type="text/css" href="style.css" />
@@ -27,11 +205,12 @@
       <nav>
         <h1 class="poppins-bold">EduSphere</h1>
         <ul>
-          <li><a href="">Enrolled Course</a></li>
-          <li><a href="">Browse Course</a></li>
-          <li><a href="">Bookmarks</a></li>
-          <li><a href="">Tutors</a></li>
-          <li><a href="">Resources</a></li>
+          <li><a href="index.php">Browse Course</a></li>
+          <li><a href="#my-learning">Enrolled Course</a></li>
+          <li><a href="#">Bookmarks</a></li>
+          <li><a href="#">Tutors</a></li>
+          <li><a href="#learning-resources">Resources</a></li>
+          <li><a href="add.php">Add Course</a></li>
         </ul>
         <div class="profile">
           <span class="material-symbols-outlined"> person </span>
@@ -52,239 +231,135 @@
             pace with resources designed for students.
           </p>
 
-          <div class="search-bar">
-            <input type="text" placeholder="What do you want to learn today?" />
-          </div>
+          <form class="search-bar search-form" method="get" action="index.php">
+            <input
+              type="text"
+              name="q"
+              placeholder="What do you want to learn today?"
+              value="<?= htmlspecialchars($search) ?>"
+              aria-label="Search courses by name"
+            />
+            <select name="filter" aria-label="Filter by level">
+              <option value="">All Levels</option>
+              <?php foreach ($allowedLevels as $levelOption): ?>
+                <option value="<?= htmlspecialchars($levelOption) ?>" <?= $filter === $levelOption ? 'selected' : '' ?>>
+                  <?= htmlspecialchars($levelOption) ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+            <button type="submit">Search</button>
+            <?php if ($search !== '' || $filter !== ''): ?>
+              <a class="clear-filter" href="index.php">Clear</a>
+            <?php endif; ?>
+          </form>
         </section>
-        <section>    
-        <?php
-        require_once "functions.php";
-        require_once "functions.php";
-        $courseContent = [
-            [
-                "heading" => "Machine Learning",
-                "imgURL" => "https://images.unsplash.com/photo-1664854953181-b12e6dda8b7c?w=900&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
-                "imgAlt" => "Machine learning and artificial intelligence",
-                "intro" => "Understand how machines learn from data through algorithms, statistical models, and artificial intelligence.",
-                "category" => [
-                    "type" => "Artificial Intelligence",
-                    "level" => "Intermediate",
-                    "length" => "12"
-                ],
-                "link" => "#"
-            ],
-            [
-                "heading" => "Python Programming",
-                "imgURL" => "https://images.unsplash.com/photo-1722080826167-4ea87368cbc5?q=80&w=2832&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
-                "imgAlt" => "Python programming",
-                "intro" => "Learn Python fundamentals, object-oriented programming, data structures, and practical application development.",
-                "category" => [
-                    "type" => "Programming",
-                    "level" => "Beginner",
-                    "length" => "6"
-                ],
-                "link" => "#"
-            ],
-            [
-                "heading" => "Web Development",
-                "imgURL" => "https://images.unsplash.com/photo-1604149370100-2cf3be3bc845?q=80&w=2148&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D",
-                "imgAlt" => "Web Development",
-                "intro" => "Learn to build modern and responsive websites using HTML, CSS, and JavaScript.",
-                "category" => [
-                    "type" => "Web Technologies",
-                    "level" => "Intermediate",
-                    "length" => "10"
-                ],
-                "link" => "#"
-            ],
-            [
-                "heading" => "Data Science & Analytics",
-                "imgURL" => "https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=900&auto=format&fit=crop&q=80",
-                "imgAlt" => "Data visualization and analytics dashboard",
-                "intro" => "Analyze complex datasets, create visual reports, and extract actionable business insights using modern tools.",
-                "category" => [
-                    "type" => "Data Science",
-                    "level" => "Intermediate",
-                    "length" => "14"
-                ],
-                "link" => "#"
-            ],
-            [
-                "heading" => "Database Management",
-                "imgURL" => "https://images.unsplash.com/photo-1544383835-bda2bc66a55d?w=900&auto=format&fit=crop&q=80",
-                "imgAlt" => "Database architecture and data visualization",
-                "intro" => "Master relational database design, SQL queries, indexing, and backend data architecture.",
-                "category" => [
-                    "type" => "Backend & Databases",
-                    "level" => "Beginner",
-                    "length" => "5"
-                ],
-                "link" => "#"
-            ],
-            [
-                "heading" => "Cybersecurity Fundamentals",
-                "imgURL" => "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=900&auto=format&fit=crop&q=80",
-                "imgAlt" => "Cybersecurity and digital network protection",
-                "intro" => "Explore network defense, encryption protocols, vulnerability assessment, and ethical hacking basics.",
-                "category" => [
-                    "type" => "Security",
-                    "level" => "Advanced",
-                    "length" => "16"
-                ],
-                "link" => "#"
-            ],
-            [
-                "heading" => "UI/UX Design",
-                "imgURL" => "https://images.unsplash.com/photo-1586717791821-3f44a563fa4c?w=900&auto=format&fit=crop&q=80",
-                "imgAlt" => "User interface and user experience design",
-                "intro" => "Design intuitive user interfaces, build interactive prototypes, and conduct user research for digital products.",
-                "category" => [
-                    "type" => "Design",
-                    "level" => "Beginner",
-                    "length" => "4"
-                ],
-                "link" => "#"
-            ],
-            [
-                "heading" => "Java Object-Oriented Programming",
-                "imgURL" => "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=900&auto=format&fit=crop&q=80",
-                "imgAlt" => "Programming code on a laptop screen",
-                "intro" => "Build scalable enterprise applications using classes, inheritance, interfaces, polymorphism, and exception handling.",
-                "category" => [
-                    "type" => "Programming",
-                    "level" => "Intermediate",
-                    "length" => "8"
-                ],
-                "link" => "#"
-            ],
-            [
-                "heading" => "Cloud Computing & DevOps",
-                "imgURL" => "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=900&auto=format&fit=crop&q=80",
-                "imgAlt" => "Global cloud network connections",
-                "intro" => "Learn cloud infrastructure, containerization with Docker, CI/CD pipelines, and automated server deployment.",
-                "category" => [
-                    "type" => "Cloud & Infrastructure",
-                    "level" => "Advanced",
-                    "length" => "15"
-                ],
-                "link" => "#"
-            ],
-            [
-                "heading" => "Mobile App Development",
-                "imgURL" => "https://images.unsplash.com/photo-1551650975-87deedd944c3?w=1200&auto=format&fit=crop&q=80",
-                "imgAlt" => "Smartphone displaying a mobile application",
-                "intro" => "Create responsive cross-platform mobile applications for iOS and Android using modern frameworks and APIs.",
-                "category" => [
-                    "type" => "Mobile Development",
-                    "level" => "Intermediate",
-                    "length" => "9"
-                ],
-                "link" => "#"
-            ],
-            [
-                "heading" => "Deep Learning & Neural Networks",
-                "imgURL" => "https://images.unsplash.com/photo-1677442136019-21780ecad995?w=900&auto=format&fit=crop&q=80",
-                "imgAlt" => "Artificial intelligence and neural network concept",
-                "intro" => "Dive into neural network architectures, computer vision, and natural language processing models.",
-                "category" => [
-                    "type" => "Artificial Intelligence",
-                    "level" => "Advanced",
-                    "length" => "13"
-                ],
-                "link" => "#"
-            ]
-        ];
-        ?>
 
-
-            <?php 
-              $beginnerCourses = getCoursesByLevel($courseContent, "Beginner");
-              $totalWeeksBeginners = getTotalWeeks($beginnerCourses);
-              $totalFeaturedCourseWeek = 0;
-            ?>
-            <div class="beginnner-courses">
-              <h2>Beginner Courses</h2>
-              <div class="course-container">
-              <?php foreach ($beginnerCourses as $items): ?>
-                <article class="course-card">
-
-                    <h3><?= $items["heading"] ?></h3>
-
-                    <img
-                        src="<?= $items["imgURL"] ?>"
-                        alt="<?= $items["imgAlt"] ?>"
-                    >
-
-                    <p><?= $items["intro"] ?></p>
-
-                    <span>Category: <?= $items["category"]["type"] ?></span>
-
-                    <p>Level: <?= $items["category"]["level"] ?></p>
-                    <p>Time Duration: <?=$items["category"]["length"] ?> Weeks</p>
-
-                    <a href="<?= $items["link"] ?>">Explore Course</a>
-
-                </article>
-              <?php endforeach; ?> 
-              </div> 
-          </div>
-              <p class="duration">Total Weeks: <?= $totalWeeksBeginners?> Weeks</p>
-
-        </section>
         <!-- Featured Courses -->
         <section class="featured-courses">
           <h2>Featured Courses</h2>
           <p>Explore our popular courses and expand your knowledge.</p>
-          <div class="course-container">
-            <?php foreach ($courseContent as $items): ?>
-              <?php
-              $totalFeaturedCourseWeek += (int) $items["category"]["length"];
-              if (in_array($items, $beginnerCourses)) {
-                continue;
+          <p class="results-meta">
+            Showing <?= count($courses) ?> of <?= $totalRecords ?> course<?= $totalRecords === 1 ? '' : 's' ?>
+            <?php if ($search !== ''): ?>
+              for "<?= htmlspecialchars($search) ?>"
+            <?php endif; ?>
+            <?php if ($filter !== ''): ?>
+              in <?= htmlspecialchars($filter) ?>
+            <?php endif; ?>
+          </p>
 
-              }
-              ?>
-
-              <article class="course-card">
-                  <h3><?= $items["heading"] ?></h3>
+          <?php if (!$courses): ?>
+            <p class="empty-state">No courses found. Try a different search or filter.</p>
+          <?php else: ?>
+            <div class="course-container">
+              <?php foreach ($courses as $course): ?>
+                <?php
+                  $imageSrc = courseImageSrc($course['ImageURL'] ?? '');
+                  $imageAlt = trim((string) ($course['ImageAlt'] ?? ''));
+                  if ($imageAlt === '') {
+                      $imageAlt = trim((string) ($course['CourseName'] ?? 'Course image'));
+                  }
+                  $courseUrl = trim((string) ($course['CourseURL'] ?? ''));
+                  $categoryName = trim((string) ($course['CategoryName'] ?? 'Uncategorized'));
+                ?>
+                <article class="course-card">
+                  <h3><?= htmlspecialchars((string) $course['CourseName']) ?></h3>
 
                   <img
-                      src="<?= $items["imgURL"] ?>"
-                      alt="<?= $items["imgAlt"] ?>"
+                    src="<?= htmlspecialchars($imageSrc) ?>"
+                    alt="<?= htmlspecialchars($imageAlt) ?>"
                   >
 
-                  <p><?= $items["intro"] ?></p>
+                  <p><?= htmlspecialchars((string) $course['Description']) ?></p>
 
-                  <span>Category: <?= $items["category"]["type"] ?></span>
+                  <span>Category: <?= htmlspecialchars($categoryName) ?></span>
 
-                  <p>Level: <?= $items["category"]["level"] ?></p>
+                  <p>Level: <?= htmlspecialchars((string) $course['Level']) ?></p>
 
-                  <p>Time Duration: <?=$items["category"]["length"] ?> Weeks</p>
+                  <p>Time Duration: <?= htmlspecialchars((string) $course['DurationWeeks']) ?> Weeks</p>
 
-                  <a href="<?= $items["link"] ?>">Explore Course</a>
-              </article>
+                  <?php if ($courseUrl !== '' && $courseUrl !== '#'): ?>
+                    <a href="<?= htmlspecialchars($courseUrl) ?>" target="_blank" rel="noopener noreferrer">Explore Course</a>
+                  <?php else: ?>
+                    <span class="muted-link">No course URL provided</span>
+                  <?php endif; ?>
 
-            <?php endforeach; ?>
-          </div>
-          <p class="duration">Total Weeks: <?= $totalFeaturedCourseWeek?> Weeks</p>
+                  <div class="addDeleteSection">
+                    <a href="edit.php?id=<?= urlencode((string) $course['CourseID']) ?>">Edit</a>
+                    <a class="delete-link" href="delete.php?id=<?= urlencode((string) $course['CourseID']) ?>">Delete</a>
+                  </div>
+                </article>
+              <?php endforeach; ?>
+            </div>
+          <?php endif; ?>
 
+          <p class="duration">Total Weeks (this page): <?= $totalWeeks ?> Weeks</p>
+
+          <?php if ($totalPages > 1): ?>
+            <nav class="pagination" aria-label="Course pages">
+              <?php if ($page > 1): ?>
+                <a class="page-link" href="<?= htmlspecialchars(paginationUrl($page - 1, $search, $filter)) ?>">Previous</a>
+              <?php endif; ?>
+
+              <?php for ($p = 1; $p <= $totalPages; $p++): ?>
+                <a
+                  class="page-link <?= $p === $page ? 'active' : '' ?>"
+                  href="<?= htmlspecialchars(paginationUrl($p, $search, $filter)) ?>"
+                  <?= $p === $page ? 'aria-current="page"' : '' ?>
+                >
+                  <?= $p ?>
+                </a>
+              <?php endfor; ?>
+
+              <?php if ($page < $totalPages): ?>
+                <a class="page-link" href="<?= htmlspecialchars(paginationUrl($page + 1, $search, $filter)) ?>">Next</a>
+              <?php endif; ?>
+            </nav>
+          <?php endif; ?>
         </section>
 
         <!-- Course Summary Section -->
         <section class="course-summary">
-            <h2>Course Summary</h2>
+          <h2>Course Summary</h2>
 
-            <?php
-                $courseSummaries = getCourseSummaries($courseContent);
-            ?>
-
+          <?php if (!$courses): ?>
+            <p>No course summaries to display.</p>
+          <?php else: ?>
             <ul>
-                <?= implode("", $courseSummaries) ?>
+              <?php foreach ($courses as $course): ?>
+                <li>
+                  <?= htmlspecialchars((string) $course['CourseName']) ?>
+                  (<?= htmlspecialchars((string) $course['DurationWeeks']) ?> week<?= (int) $course['DurationWeeks'] === 1 ? '' : 's' ?>,
+                  <?= htmlspecialchars((string) $course['Level']) ?>,
+                  <?= htmlspecialchars((string) ($course['CategoryName'] ?? 'Uncategorized')) ?>)
+                </li>
+              <?php endforeach; ?>
             </ul>
+          <?php endif; ?>
         </section>
 
         <!-- Learning Resources -->
-        <section class="learning-resources">
+        <section class="learning-resources" id="learning-resources">
           <h2>Learning Resources</h2>
           <p>
             Everything you need to make your learning experience more productive
@@ -298,7 +373,7 @@
                 Access organized lecture notes, summaries, and important
                 academic concepts.
               </p>
-              <a href="#">Browse Notes</a>
+              <a href="#popular-materials">Browse Notes</a>
             </article>
 
             <article class="resource-card">
@@ -307,7 +382,7 @@
                 Explore digital textbooks, reference documents, and educational
                 publications.
               </p>
-              <a href="#">Explore Materials</a>
+              <a href="#popular-materials">Explore Materials</a>
             </article>
 
             <article class="resource-card">
@@ -316,7 +391,7 @@
                 Improve your understanding through video lessons and practical
                 demonstrations.
               </p>
-              <a href="#">Watch Videos</a>
+              <a href="#popular-materials">Watch Videos</a>
             </article>
 
             <article class="resource-card">
@@ -325,155 +400,160 @@
                 Discover academic research, scientific publications, and
                 technical references.
               </p>
-              <a href="#">Read Research</a>
+              <a href="#popular-materials">Read Research</a>
             </article>
           </div>
         </section>
 
-        <!-- Recommended Courses -->
+        <!-- Recommended Courses (from Categories table) -->
         <section class="recommended-courses">
-          <h2>Recommended For You</h2>
+          <h2>Course Categories</h2>
           <p>
-            Discover new subjects and develop skills beyond your current
-            academic curriculum.
+            Browse the course areas available in EduSphere. Categories are loaded from the database.
           </p>
 
           <div class="recommendation-container">
-            <article>
-              <h3>Cybersecurity Fundamentals</h3>
-              <p>
-                Learn about network security, encryption, cyber threats, and
-                digital protection.
-              </p>
-              <a href="#">Learn More</a>
-            </article>
-
-            <article>
-              <h3>Data Structures & Algorithms</h3>
-              <p>
-                Understand essential programming concepts, problem-solving
-                techniques, and algorithms.
-              </p>
-              <a href="#">Learn More</a>
-            </article>
-
-            <article>
-              <h3>Database Management</h3>
-              <p>
-                Explore database design, SQL queries, relational models, and
-                data management.
-              </p>
-              <a href="#">Learn More</a>
-            </article>
+            <?php if (!$categories): ?>
+              <article>
+                <h3>No categories found</h3>
+                <p>Add categories to the database to display them here.</p>
+                <a href="add.php">Add Course</a>
+              </article>
+            <?php else: ?>
+              <?php foreach (array_slice($categories, 0, 3) as $category): ?>
+                <article>
+                  <h3><?= htmlspecialchars((string) $category['CategoryName']) ?></h3>
+                  <p>Explore courses and learning materials in <?= htmlspecialchars((string) $category['CategoryName']) ?>.</p>
+                  <a href="index.php">Browse Courses</a>
+                </article>
+              <?php endforeach; ?>
+            <?php endif; ?>
           </div>
         </section>
 
-        <!-- Popular Learning Materials -->
-        <section class="popular-materials">
+        <!-- Popular Learning Materials (from Resources table) -->
+        <section class="popular-materials" id="popular-materials">
           <h2>Popular Learning Materials</h2>
           <p>Explore resources frequently accessed by students.</p>
 
-          <article>
-            <h3>Introduction to Artificial Intelligence</h3>
-            <p>PDF Document | 25 Pages</p>
-            <a href="#">View Resource</a>
-          </article>
-
-          <article>
-            <h3>Object-Oriented Programming with Java</h3>
-            <p>Lecture Notes | 18 Pages</p>
-            <a href="#">View Resource</a>
-          </article>
-
-          <article>
-            <h3>Fundamentals of Computer Networks</h3>
-            <p>Video Tutorial | 35 Minutes</p>
-            <a href="#">View Resource</a>
-          </article>
+          <?php if (!$popularResources): ?>
+            <article>
+              <h3>No resources available</h3>
+              <p>Resources added to the database will appear here.</p>
+              <a href="index.php">Refresh</a>
+            </article>
+          <?php else: ?>
+            <?php foreach ($popularResources as $resource): ?>
+              <?php
+                $resourceUrl = trim((string) ($resource['ResourceURL'] ?? ''));
+                $resourceTitle = (string) $resource['Title'];
+                $resourceCourse = trim((string) ($resource['CourseName'] ?? ''));
+              ?>
+              <article>
+                <h3><?= htmlspecialchars($resourceTitle) ?></h3>
+                <p><?= htmlspecialchars(resourceMeta($resource)) ?></p>
+                <?php if ($resourceCourse !== ''): ?>
+                  <p class="resource-course">Course: <?= htmlspecialchars($resourceCourse) ?></p>
+                <?php endif; ?>
+                <?php if ($resourceUrl !== '' && $resourceUrl !== '#'): ?>
+                  <a href="<?= htmlspecialchars($resourceUrl) ?>" target="_blank" rel="noopener noreferrer">View Resource</a>
+                <?php else: ?>
+                  <a href="#">View Resource</a>
+                <?php endif; ?>
+              </article>
+            <?php endforeach; ?>
+          <?php endif; ?>
         </section>
 
-        <!-- Academic Announcements -->
+        <!-- Academic Announcements (from Announcements table) -->
         <section class="announcements">
           <h2>Latest Announcements</h2>
 
-          <article>
-            <h3>New Python Learning Materials Available</h3>
-            <p>
-              Additional programming notes and practical exercises have been
-              added to the resource library.
-            </p>
-            <small>Academic Resources</small>
-          </article>
-
-          <article>
-            <h3>Machine Learning Workshop</h3>
-            <p>
-              Explore fundamental machine learning concepts and discover
-              practical applications of AI.
-            </p>
-            <small>Upcoming Event</small>
-          </article>
-
-          <article>
-            <h3>Updated Academic Resources</h3>
-            <p>
-              New study materials and reference documents are now available for
-              students.
-            </p>
-            <small>Platform Update</small>
-          </article>
+          <?php if (!$announcements): ?>
+            <article>
+              <h3>No announcements yet</h3>
+              <p>New announcements will appear here when they are added to the database.</p>
+              <small>Platform</small>
+            </article>
+          <?php else: ?>
+            <?php foreach ($announcements as $announcement): ?>
+              <article>
+                <h3><?= htmlspecialchars((string) $announcement['Title']) ?></h3>
+                <p><?= htmlspecialchars((string) ($announcement['Description'] ?? '')) ?></p>
+                <small><?= htmlspecialchars((string) ($announcement['Category'] ?? 'Announcement')) ?></small>
+              </article>
+            <?php endforeach; ?>
+          <?php endif; ?>
         </section>
       </main>
 
       <aside class="sidebar">
-        <!-- Student Profile -->
+        <!-- Student Profile (from Students table) -->
         <section class="profile">
           <img src="images/student-profile.jpg" alt="Student Profile" />
-          <h3>Welcome, Student!</h3>
-          <p>BSc Computer Science</p>
+          <h3>Welcome, <?= htmlspecialchars($currentStudent['StudentName'] ?? 'Student') ?>!</h3>
+          <p><?= htmlspecialchars($currentStudent['Email'] ?? 'BSc Computer Science') ?></p>
         </section>
 
-        <!-- My Learning -->
-        <section class="my-learning">
+        <!-- My Learning (from Enrollments + Courses) -->
+        <section class="my-learning" id="my-learning">
           <h3>My Learning</h3>
           <ul>
-            <li><a href="#">Enrolled Courses</a></li>
-            <li><a href="#">Recently Viewed</a></li>
-            <li><a href="#">Completed Courses</a></li>
-            <li><a href="#">Bookmarked Resources</a></li>
+            <?php if (!$enrollments): ?>
+              <li><a href="index.php">No enrollments yet</a></li>
+            <?php else: ?>
+              <?php foreach ($enrollments as $enrollment): ?>
+                <li>
+                  <a href="index.php">
+                    <?= htmlspecialchars((string) $enrollment['CourseName']) ?>
+                    (<?= htmlspecialchars((string) $enrollment['Status']) ?>)
+                  </a>
+                </li>
+              <?php endforeach; ?>
+            <?php endif; ?>
           </ul>
         </section>
 
-        <!-- Upcoming Deadlines -->
+        <!-- Upcoming Deadlines (derived from enrollments) -->
         <section class="deadlines">
           <h3>Upcoming Deadlines</h3>
 
-          <article>
-            <h4>Python Programming</h4>
-            <p>Programming Assignment</p>
-            <small>Due: November 26, 2026</small>
-          </article>
-
-          <article>
-            <h4>Machine Learning</h4>
-            <p>Model Development Project</p>
-            <small>Due: November 29, 2026</small>
-          </article>
-
-          <article>
-            <h4>Database Management</h4>
-            <p>SQL Practical Assessment</p>
-            <small>Due: December 2, 2026</small>
-          </article>
+          <?php if (!$enrollments): ?>
+            <article>
+              <h4>No deadlines</h4>
+              <p>Enroll in a course to see deadlines.</p>
+              <small>Status: N/A</small>
+            </article>
+          <?php else: ?>
+            <?php foreach (array_slice($enrollments, 0, 3) as $enrollment): ?>
+              <article>
+                <h4><?= htmlspecialchars((string) $enrollment['CourseName']) ?></h4>
+                <p>Coursework / Progress Check</p>
+                <small>
+                  Status: <?= htmlspecialchars((string) $enrollment['Status']) ?>
+                  | Enrolled: <?= htmlspecialchars((string) $enrollment['EnrollmentDate']) ?>
+                </small>
+              </article>
+            <?php endforeach; ?>
+          <?php endif; ?>
         </section>
 
-        <!-- Recently Added -->
+        <!-- Recently Added (from Resources table) -->
         <section class="recent-resources">
           <h3>Recently Added</h3>
           <ul>
-            <li><a href="#">Java OOP Study Guide</a></li>
-            <li><a href="#">HTML & CSS Reference</a></li>
-            <li><a href="#">Introduction to Neural Networks</a></li>
+            <?php if (!$recentResources): ?>
+              <li><a href="#">No resources yet</a></li>
+            <?php else: ?>
+              <?php foreach ($recentResources as $resource): ?>
+                <?php $url = trim((string) ($resource['ResourceURL'] ?? '')); ?>
+                <li>
+                  <a href="<?= htmlspecialchars(($url !== '' && $url !== '#') ? $url : '#') ?>">
+                    <?= htmlspecialchars((string) $resource['Title']) ?>
+                  </a>
+                </li>
+              <?php endforeach; ?>
+            <?php endif; ?>
           </ul>
         </section>
 
@@ -504,9 +584,9 @@
         <section class="footer-links">
           <h3>Quick Links</h3>
           <ul>
-            <li><a href="#">Home</a></li>
-            <li><a href="#">Enrolled Courses</a></li>
-            <li><a href="#">Browse Courses</a></li>
+            <li><a href="index.php">Home</a></li>
+            <li><a href="#my-learning">Enrolled Courses</a></li>
+            <li><a href="index.php">Browse Courses</a></li>
             <li><a href="#">Tutors</a></li>
             <li><a href="#">Bookmarks</a></li>
           </ul>
@@ -516,11 +596,11 @@
         <section class="footer-resources">
           <h3>Learning Resources</h3>
           <ul>
-            <li><a href="#">Lecture Notes</a></li>
-            <li><a href="#">E-books & PDFs</a></li>
-            <li><a href="#">Video Tutorials</a></li>
-            <li><a href="#">Research Papers</a></li>
-            <li><a href="#">Practice Exercises</a></li>
+            <li><a href="#popular-materials">Lecture Notes</a></li>
+            <li><a href="#popular-materials">E-books & PDFs</a></li>
+            <li><a href="#popular-materials">Video Tutorials</a></li>
+            <li><a href="#popular-materials">Research Papers</a></li>
+            <li><a href="#popular-materials">Practice Exercises</a></li>
           </ul>
         </section>
 
